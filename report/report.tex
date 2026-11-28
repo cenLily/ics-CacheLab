@@ -1,0 +1,60 @@
+﻿\documentclass[UTF8,zihao=5,fontset=windows]{ctexart}
+\usepackage[a4paper,margin=2cm]{geometry}
+\usepackage{booktabs,listings,xcolor,amsmath}
+\usepackage[hidelinks]{hyperref}
+\ctexset{section/format={\large\bfseries\heiti}}
+\linespread{1.15}
+\definecolor{codebg}{RGB}{247,247,247}
+\lstset{basicstyle=\ttfamily\scriptsize,backgroundcolor=\color{codebg},frame=single,
+  rulecolor=\color{gray!40},columns=fullflexible,keepspaces=true,breaklines=true}
+
+\pagestyle{plain}
+\begin{document}
+\begin{center}
+  {\Large\bfseries\heiti Cache Lab 实验报告}\\[0.4em]
+  姓名：严淅\qquad 学号：24307140086
+\end{center}
+
+\section{Part A：缓存模拟器}
+\begin{itemize}
+  \item 缓存为 $S\times E$ 行数组，每行存 \texttt{valid / tag / last\_used}；全局计数器记录访问时间，\texttt{last\_used} 最小者即 LRU。
+  \item 每次访问只扫描目标组一遍：命中则更新时间；缺失则优先填空行，否则替换 LRU 行并计 eviction。\texttt{M} 计为两次访问，\texttt{I} 跳过。
+  \item 边界：$s=0$ 时组号取 0，$s+b=64$ 时 tag 取 0，避免移位 64 位的未定义行为。
+\end{itemize}
+
+\section{Part B：矩阵转置}
+评测缓存 $s=5,E=1,b=5$（直接映射，1\,KB）。A、B 首地址映射到同一组，因此相同下标元素冲突。
+\begin{itemize}
+  \item \textbf{32×32}：8×8 分块。对角块中 A、B 同组互相驱逐，先把 A 的一行读入 8 个局部变量再写 B，避免反复载入。
+  \item \textbf{64×64}：每隔 4 行映射回同一组，普通 8×8 分块无效。将 8×8 块分为 4 个 4×4 象限：A 上半行的右半部分先转置暂存到 B 右上，再与 A 左下列交换写入 B 左下，最后处理右下。保证同一时刻 B 只使用 4 行。
+  \item \textbf{61×67}：尺寸不规则，冲突分散，采用带边界检查的 16×16 分块。
+\end{itemize}
+
+结果：288 / 1180 / 1993 次 miss（满分线 300 / 1300 / 2000）。
+
+\section{Part C：矩阵乘法}
+\begin{itemize}
+  \item 32×32 时 B 的一列条带（32 行 × 8 列）只映射到 8 个组，直接映射下必然互相驱逐，无法常驻缓存。
+  \item 因此采用 \textbf{2×8 输出分块}：16 个局部变量累加，每轮读 \texttt{A[i][k]}、\texttt{A[i+1][k]} 和 \texttt{B[k][j..j+7]}（同一缓存块），算完再一次性写 C。每扫一遍 B 条带算出两行结果，相比逐行计算，B 的扫描次数减半。
+  \item 剩余列、奇数行单独处理。
+\end{itemize}
+
+结果：2612 次 miss（满分线 3999）。
+
+\section{Bonus：缓存逆向}
+\texttt{fits(n, stride)}：清空缓存后载入 $n$ 个等距地址，再全部重读，全部命中才为真（对任意替换策略都成立）。
+\begin{enumerate}
+  \item $b$：读地址 0 后依次读 $1,2,4,\dots$，第一次 miss 的指数即 $b$。
+  \item $E$：步长 $2^{b+9}$ 使所有地址落在同一组，最大的可放下的 $n$ 即 $E$。
+  \item $s$：$E+1$ 个块、步长 $2^{b+s'}$，首次放不下时 $s'=s$。
+  \item 写分配：store 地址 0 后再 load，命中则 \texttt{wa=1}。
+  \item 替换策略（$E>1$）：对同一组做 1024 次伪随机访问，同时用 LRU、FIFO 模型预测，与实际不符则排除；两者都排除则为 RANDOM。
+\end{enumerate}
+
+\section{运行结果}
+编译（\texttt{-Wall -Werror}，无警告）：
+\lstinputlisting{../tests/build-results.txt}
+评测（\texttt{python3 driver.py -A -i 24307140086}）：
+\lstinputlisting{../tests/driver-results.txt}
+
+\end{document}

@@ -22,6 +22,53 @@ int is_mul(int M, int N, int A[N][M], int B[M][N], int C[N][N]);
 char mul_submit_desc[] = "Multiply submission";
 void mul_submit(int M, int N, int A[N][M], int B[M][N], int C[N][N])
 {
+    int i, j, k;
+    /* A 2 x 8 output tile reuses one B cache line for two A rows.
+     * Keep partial sums in scalars and store each C element just once. */
+    for (i = 0; i + 1 < N; i += 2) {
+        for (j = 0; j + 7 < N; j += 8) {
+            int c00 = 0, c01 = 0, c02 = 0, c03 = 0;
+            int c04 = 0, c05 = 0, c06 = 0, c07 = 0;
+            int c10 = 0, c11 = 0, c12 = 0, c13 = 0;
+            int c14 = 0, c15 = 0, c16 = 0, c17 = 0;
+            for (k = 0; k < M; ++k) {
+                int a0 = A[i][k], a1 = A[i + 1][k], v;
+                v = B[k][j];     c00 += a0 * v; c10 += a1 * v;
+                v = B[k][j + 1]; c01 += a0 * v; c11 += a1 * v;
+                v = B[k][j + 2]; c02 += a0 * v; c12 += a1 * v;
+                v = B[k][j + 3]; c03 += a0 * v; c13 += a1 * v;
+                v = B[k][j + 4]; c04 += a0 * v; c14 += a1 * v;
+                v = B[k][j + 5]; c05 += a0 * v; c15 += a1 * v;
+                v = B[k][j + 6]; c06 += a0 * v; c16 += a1 * v;
+                v = B[k][j + 7]; c07 += a0 * v; c17 += a1 * v;
+            }
+            C[i][j] = c00;     C[i][j + 1] = c01;
+            C[i][j + 2] = c02; C[i][j + 3] = c03;
+            C[i][j + 4] = c04; C[i][j + 5] = c05;
+            C[i][j + 6] = c06; C[i][j + 7] = c07;
+            C[i + 1][j] = c10;     C[i + 1][j + 1] = c11;
+            C[i + 1][j + 2] = c12; C[i + 1][j + 3] = c13;
+            C[i + 1][j + 4] = c14; C[i + 1][j + 5] = c15;
+            C[i + 1][j + 6] = c16; C[i + 1][j + 7] = c17;
+        }
+        for (; j < N; ++j) {
+            int c0 = 0, c1 = 0;
+            for (k = 0; k < M; ++k) {
+                int v = B[k][j];
+                c0 += A[i][k] * v;
+                c1 += A[i + 1][k] * v;
+            }
+            C[i][j] = c0;
+            C[i + 1][j] = c1;
+        }
+    }
+    for (; i < N; ++i)
+        for (j = 0; j < N; ++j) {
+            int sum = 0;
+            for (k = 0; k < M; ++k)
+                sum += A[i][k] * B[k][j];
+            C[i][j] = sum;
+        }
 }
 
 /*

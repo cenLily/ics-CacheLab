@@ -1,0 +1,5 @@
+Csim: 100 random traces passed (including 64-bit boundaries).
+Matrices: transpose and multiply passed 38 sizes each;
+          official validators also checked that A and B were preserved.
+Solver: 66 explicit configurations passed, covering all allowed E,
+        both allocation modes and all policies, plus b/s extremes.
